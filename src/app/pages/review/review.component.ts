@@ -102,6 +102,31 @@ export class ReviewComponent implements OnInit, OnDestroy {
     return 'danger';
   }
 
+  sendingAll = false;
+
+  async sendAllToPending() {
+    const pendingFiles = this.files
+      .map((f, i) => ({ file: f, index: i }))
+      .filter(item => item.file.status === 'pending');
+
+    if (pendingFiles.length === 0) return;
+    this.sendingAll = true;
+
+    for (const item of pendingFiles) {
+      this.reviewQueue.update(item.index, { status: 'processing' });
+      this.selectFile(item.index);
+
+      try {
+        await this.aiService.sendToPending(item.file.file).toPromise();
+        this.reviewQueue.update(item.index, { status: 'done' });
+      } catch (err: any) {
+        this.reviewQueue.update(item.index, { status: 'error' });
+      }
+    }
+
+    this.sendingAll = false;
+  }
+
   async confirmAndProcess() {
     const file = this.current;
     if (!file) return;

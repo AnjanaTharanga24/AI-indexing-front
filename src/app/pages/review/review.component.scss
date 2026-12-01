@@ -904,6 +904,18 @@
   }
 }
 
+.rv-btn-send-all {
+  margin-top: 8px;
+  background: transparent;
+  border: 2px solid var(--au-orange) !important;
+  color: var(--au-orange) !important;
+
+  &:hover:not(:disabled) {
+    background: var(--au-orange);
+    color: #fff !important;
+  }
+}
+
 .rv-action__hint {
   font-size: 11px;
   color: var(--au-ink-faint);

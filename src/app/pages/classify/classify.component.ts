@@ -25,6 +25,8 @@ interface UploadFile {
   selectedTemplateName?: string;
   confidence: number;
   processedAt?: Date;
+  retryStarted?: boolean;
+  retryCancelled?: boolean;
 }
 
 interface SummaryData {
@@ -348,8 +350,8 @@ export class ClassifyComponent implements OnInit {
     this.summary = {
       total: this.files.length,
       success: this.files.filter(f => f.pipelineStatus === 'done').length,
-      needsReview: this.files.filter(f => f.pipelineStatus === 'needs_review').length,
-      failed: this.files.filter(f => f.pipelineStatus === 'error').length,
+      needsReview: this.files.filter(f => f.pipelineStatus === 'needs_review' || f.pipelineStatus === 'error').length,
+      failed: 0,
       timeTaken
     };
     this.showSummary = true;
@@ -506,6 +508,9 @@ export class ClassifyComponent implements OnInit {
   openDetailModal(index: number) {
     const gridFiles = this.getGridFiles();
     this.detailModalFile = gridFiles[index] || null;
+    if (this.detailModalFile && !this.detailModalFile.selectedTemplateId) {
+      this.detailModalFile.selectedTemplateId = null as any;
+    }
     this.showDetailModal = !!this.detailModalFile;
   }
 
@@ -554,7 +559,7 @@ export class ClassifyComponent implements OnInit {
       case 'saving': return 'Saving...';
       case 'done': return 'Completed';
       case 'needs_review': return 'Needs Review';
-      case 'error': return 'Failed';
+      case 'error': return 'Needs Review';
       default: return '';
     }
   }
@@ -563,7 +568,7 @@ export class ClassifyComponent implements OnInit {
     switch (item.pipelineStatus) {
       case 'done': return 'status-success';
       case 'needs_review': return 'status-warning';
-      case 'error': return 'status-danger';
+      case 'error': return 'status-warning';
       case 'classifying':
       case 'extracting':
       case 'saving': return 'status-processing';
@@ -616,7 +621,7 @@ export class ClassifyComponent implements OnInit {
   // --- Review helpers ---
 
   getReviewableFiles(): UploadFile[] {
-    return this.files.filter(f => f.pipelineStatus === 'needs_review');
+    return this.files.filter(f => f.pipelineStatus === 'needs_review' || f.pipelineStatus === 'error');
   }
 
   onReviewProfileChange(item: UploadFile, templateId: number) {
@@ -628,25 +633,66 @@ export class ClassifyComponent implements OnInit {
   }
 
   async retryWithProfile(item: UploadFile) {
-    if (!item.selectedTemplateId || item.pipelineStatus !== 'needs_review') return;
+    if (!item.selectedTemplateId || (item.pipelineStatus !== 'needs_review' && item.pipelineStatus !== 'error')) return;
 
-    // Extract
+    // Reset
+    item.classifyError = undefined;
+    item.extractError = undefined;
+    item.saveError = undefined;
+    item.retryStarted = true;
+    item.retryCancelled = false;
+
+    // Step 1: Classify (all available profiles)
+    item.classifyStatus = 'processing';
+    item.pipelineStatus = 'classifying';
+    try {
+      const allTemplateIds = this.profiles.map((p: any) => p.templateId);
+      const res = await this.aiService.classifyDocument(item.file, allTemplateIds).toPromise();
+      if (item.retryCancelled) return;
+      item.classifyResult = res.data;
+      item.classifyStatus = 'done';
+      item.confidence = res.data.confidence || 0;
+      if (res.data.matchedTemplateId && res.data.status !== 'NO_MATCH' && res.data.confidence >= 0.70) {
+        item.selectedTemplateId = res.data.matchedTemplateId;
+        item.selectedTemplateName = res.data.matchedTemplateName;
+      } else {
+        item.pipelineStatus = 'needs_review';
+        this.updateSummary();
+        return;
+      }
+    } catch (err: any) {
+      if (item.retryCancelled) return;
+      item.classifyError = err.error?.message || 'Classification failed';
+      item.classifyStatus = 'error';
+      item.pipelineStatus = 'error';
+      this.updateSummary();
+      return;
+    }
+
+    if (item.retryCancelled) return;
+
+    // Step 2: Extract
     item.extractStatus = 'processing';
     item.pipelineStatus = 'extracting';
     try {
       const res = await this.aiService.extractFields(
         item.file, item.selectedTemplateId!, item.selectedTemplateName!
       ).toPromise();
+      if (item.retryCancelled) return;
       item.extractResult = res.data;
       item.extractStatus = 'done';
     } catch (err: any) {
+      if (item.retryCancelled) return;
       item.extractError = err.error?.message || 'Extraction failed';
       item.extractStatus = 'error';
       item.pipelineStatus = 'error';
+      this.updateSummary();
       return;
     }
 
-    // Save
+    if (item.retryCancelled) return;
+
+    // Step 3: Save
     item.saveStatus = 'processing';
     item.pipelineStatus = 'saving';
     try {
@@ -663,12 +709,40 @@ export class ClassifyComponent implements OnInit {
       item.pipelineStatus = 'error';
     }
 
-    // Update summary
+    this.updateSummary();
+  }
+
+  cancelRetry(item: UploadFile) {
+    item.retryCancelled = true;
+    item.classifyStatus = 'idle';
+    item.extractStatus = 'idle';
+    item.saveStatus = 'idle';
+    item.pipelineStatus = 'needs_review';
+    item.retryStarted = false;
+  }
+
+  goToReviewDocument(item: UploadFile) {
+    this.reviewQueue.addMany([{
+      file: item.file,
+      name: item.name,
+      size: item.size,
+      confidence: item.confidence,
+      selectedTemplateId: item.selectedTemplateId,
+      selectedTemplateName: item.selectedTemplateName,
+      classifyResult: item.classifyResult,
+      classifyError: item.classifyError,
+      status: 'pending' as const
+    }]);
+    this.closeDetailModal();
+    this.router.navigate(['/review']);
+  }
+
+  private updateSummary() {
     this.summary = {
       total: this.files.length,
       success: this.files.filter(f => f.pipelineStatus === 'done').length,
-      needsReview: this.files.filter(f => f.pipelineStatus === 'needs_review').length,
-      failed: this.files.filter(f => f.pipelineStatus === 'error').length,
+      needsReview: this.files.filter(f => f.pipelineStatus === 'needs_review' || f.pipelineStatus === 'error').length,
+      failed: 0,
       timeTaken: this.summary?.timeTaken || ''
     };
   }

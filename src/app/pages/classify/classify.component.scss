@@ -815,8 +815,8 @@
   }
 
   .is-review & {
-    border-color: rgba(245, 158, 11, 0.3);
-    background: rgba(245, 158, 11, 0.03);
+    border-color: rgba(245, 158, 11, 0.5);
+    background: rgba(245, 158, 11, 0.08);
   }
 }
 
@@ -901,9 +901,9 @@
   }
 
   .s-review & {
-    background: rgba(245, 158, 11, 0.15);
+    background: var(--au-warning, #F59E0B);
     border-color: var(--au-warning, #F59E0B);
-    color: #92600A;
+    color: #fff;
   }
 }
 
@@ -916,7 +916,7 @@
   .s-active & { color: var(--au-orange); }
   .s-done & { color: var(--au-success); }
   .s-error & { color: var(--au-danger); }
-  .s-review & { color: #92600A; }
+  .s-review & { color: var(--au-warning, #F59E0B); }
 }
 
 .step-line {

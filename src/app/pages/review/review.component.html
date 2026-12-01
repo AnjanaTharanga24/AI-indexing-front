@@ -79,10 +79,6 @@
           <span class="rv-file__name">{{ f.name }}</span>
           <div class="rv-file__meta">
             <span>{{ f.size }}</span>
-            <span class="rv-file__conf" *ngIf="f.confidence"
-                  [ngClass]="'conf-' + getConfidenceClass(f.confidence)">
-              {{ getConfidencePercent(f.confidence) }}%
-            </span>
           </div>
         </div>
         <div class="rv-file__status">
@@ -121,73 +117,18 @@
 
   <!-- Right: Review Panel -->
   <div class="rv-panel" *ngIf="current">
-    <!-- AI Classification Result -->
-    <div class="rv-section">
-      <h6 class="rv-section__title"><i class="fa-solid fa-robot"></i> AI Classification</h6>
-      <div class="rv-ai-card" *ngIf="current.selectedTemplateName">
-        <div class="rv-ai-card__row">
-          <span class="rv-ai-card__label">Matched Profile</span>
-          <span class="rv-ai-card__value">{{ current.selectedTemplateName }}</span>
-        </div>
-        <div class="rv-ai-card__row">
-          <span class="rv-ai-card__label">Confidence</span>
-          <div class="rv-ai-card__conf-wrap">
-            <div class="rv-ai-card__conf-bar">
-              <div class="rv-ai-card__conf-fill"
-                   [ngClass]="'fill-' + getConfidenceClass(current.confidence)"
-                   [style.width.%]="getConfidencePercent(current.confidence)"></div>
-            </div>
-            <span class="rv-ai-card__conf-pct" [ngClass]="'conf-' + getConfidenceClass(current.confidence)">
-              {{ getConfidencePercent(current.confidence) }}%
-            </span>
-          </div>
-        </div>
-        <div class="rv-ai-card__row" *ngIf="current.classifyResult?.reason">
-          <span class="rv-ai-card__label">Reason</span>
-          <span class="rv-ai-card__reason">{{ current.classifyResult.reason }}</span>
-        </div>
-        <div class="rv-ai-card__warning" *ngIf="getConfidencePercent(current.confidence) < 70">
-          <i class="fa-solid fa-triangle-exclamation"></i>
-          <span>Below 70% threshold — manual review required</span>
-        </div>
-      </div>
-      <div class="rv-ai-no-match" *ngIf="!current.selectedTemplateName && !current.classifyError">
-        <i class="fa-solid fa-circle-question"></i>
-        <div>
-          <strong>No match found</strong>
-          <p>AI could not identify this document type.</p>
-        </div>
-      </div>
-      <div class="rv-ai-failed" *ngIf="current.classifyError">
-        <i class="fa-solid fa-circle-xmark"></i>
-        <div>
-          <strong>Classification Failed</strong>
-          <p>{{ current.classifyError }}</p>
-        </div>
-      </div>
-    </div>
 
-    <!-- AI Candidate Matches -->
-    <div class="rv-section" *ngIf="current.classifyResult?.candidates?.length > 0">
-      <h6 class="rv-section__title"><i class="fa-solid fa-ranking-star"></i> Profile Matches</h6>
-      <div class="rv-candidates">
-        <div class="rv-candidate" *ngFor="let c of current.classifyResult.candidates; let i = index"
-             [class.is-top]="i === 0"
-             [class.is-selected]="c.templateId === current.selectedTemplateId">
-          <div class="rv-candidate__rank">{{ i + 1 }}</div>
-          <div class="rv-candidate__info">
-            <span class="rv-candidate__name">{{ c.templateName }}</span>
-            <div class="rv-candidate__bar-wrap">
-              <div class="rv-candidate__bar">
-                <div class="rv-candidate__bar-fill"
-                     [ngClass]="'fill-' + getConfidenceClass(c.confidence)"
-                     [style.width.%]="getConfidencePercent(c.confidence)"></div>
-              </div>
-              <span class="rv-candidate__pct" [ngClass]="'conf-' + getConfidenceClass(c.confidence)">
-                {{ getConfidencePercent(c.confidence) }}%
-              </span>
-            </div>
-          </div>
+    <!-- Document info -->
+    <div class="rv-section">
+      <h6 class="rv-section__title"><i class="fa-solid fa-file-lines"></i> Document Info</h6>
+      <div style="display: flex; flex-direction: column; gap: 8px; padding: 12px; background: rgba(var(--au-orange-rgb, 243,156,18), 0.06); border-radius: 8px">
+        <div style="display: flex; justify-content: space-between; align-items: center">
+          <span style="font-size: 12px; color: var(--au-ink-faint)">File Name</span>
+          <span style="font-size: 13px; font-weight: 500; color: var(--au-ink)">{{ current.name }}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center">
+          <span style="font-size: 12px; color: var(--au-ink-faint)">File Size</span>
+          <span style="font-size: 13px; color: var(--au-ink)">{{ current.size }}</span>
         </div>
       </div>
     </div>
@@ -228,10 +169,17 @@
     <!-- Action -->
     <div class="rv-action">
       <button class="rv-btn-confirm" (click)="confirmAndProcess()"
-              [disabled]="current.status !== 'pending'">
+              [disabled]="current.status !== 'pending' || sendingAll">
         <i class="fa-solid fa-paper-plane"></i> Send to Pending
       </button>
-      <p class="rv-action__hint" *ngIf="current.status === 'pending'">
+      <button class="rv-btn-confirm rv-btn-send-all" (click)="sendAllToPending()"
+              [disabled]="pendingCount === 0 || sendingAll"
+              *ngIf="pendingCount > 1">
+        <i class="fa-solid fa-paper-plane"></i>
+        <span *ngIf="!sendingAll">Send All to Pending ({{ pendingCount }})</span>
+        <span *ngIf="sendingAll"><i class="fa-solid fa-spinner fa-spin"></i> Sending...</span>
+      </button>
+      <p class="rv-action__hint" *ngIf="current.status === 'pending' && !sendingAll">
         Review the document and send it to the V4 pending folder
       </p>
     </div>
