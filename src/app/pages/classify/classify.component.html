@@ -254,16 +254,16 @@
               <div class="step-line" [class.line-done]="f.classifyStatus === 'done' && f.pipelineStatus !== 'needs_review' && f.pipelineStatus !== 'error'" [class.line-review]="f.classifyStatus === 'done' && (f.pipelineStatus === 'needs_review' || f.pipelineStatus === 'error')"></div>
               <div class="step-node"
                    [class.s-active]="f.extractStatus === 'processing'"
-                   [class.s-done]="f.extractStatus === 'done' && f.pipelineStatus !== 'error'"
-                   [class.s-review]="f.extractStatus === 'error' || (f.extractStatus === 'done' && f.pipelineStatus === 'error')">
+                   [class.s-done]="f.extractStatus === 'done' && f.pipelineStatus !== 'error' && f.pipelineStatus !== 'needs_review'"
+                   [class.s-review]="f.extractStatus === 'error' || (f.extractStatus === 'done' && (f.pipelineStatus === 'error' || f.pipelineStatus === 'needs_review'))">
                 <div class="step-dot">
                   <i class="fa-solid fa-spinner fa-spin" *ngIf="f.extractStatus === 'processing'"></i>
-                  <i class="fa-solid fa-check" *ngIf="f.extractStatus === 'done' && f.pipelineStatus !== 'error'"></i>
-                  <i class="fa-solid fa-triangle-exclamation" *ngIf="f.extractStatus === 'error' || (f.extractStatus === 'done' && f.pipelineStatus === 'error')"></i>
+                  <i class="fa-solid fa-check" *ngIf="f.extractStatus === 'done' && f.pipelineStatus !== 'error' && f.pipelineStatus !== 'needs_review'"></i>
+                  <i class="fa-solid fa-triangle-exclamation" *ngIf="f.extractStatus === 'error' || (f.extractStatus === 'done' && (f.pipelineStatus === 'error' || f.pipelineStatus === 'needs_review'))"></i>
                 </div>
                 <span class="step-label">Extract</span>
               </div>
-              <div class="step-line" [class.line-done]="f.extractStatus === 'done' && f.pipelineStatus !== 'error'" [class.line-review]="f.extractStatus === 'done' && f.pipelineStatus === 'error'"></div>
+              <div class="step-line" [class.line-done]="f.extractStatus === 'done' && f.pipelineStatus !== 'error' && f.pipelineStatus !== 'needs_review'" [class.line-review]="f.extractStatus === 'done' && (f.pipelineStatus === 'error' || f.pipelineStatus === 'needs_review')"></div>
               <div class="step-node"
                    [class.s-active]="f.saveStatus === 'processing'"
                    [class.s-done]="f.saveStatus === 'done'"
@@ -544,7 +544,7 @@
         <div class="review-box__warning">
           <i class="fa-solid fa-triangle-exclamation"></i>
           <span *ngIf="detailModalFile.confidence > 0 && detailModalFile.selectedTemplateName && detailModalFile.pipelineStatus === 'needs_review'">
-            Low confidence ({{ getConfidencePercent(detailModalFile.confidence) }}%) — auto-indexing skipped.
+            Extraction needs review — auto-indexing skipped.
           </span>
           <span *ngIf="detailModalFile.pipelineStatus === 'error'">
             Processing failed — select a profile and retry.

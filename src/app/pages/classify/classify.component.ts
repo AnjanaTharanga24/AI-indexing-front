@@ -303,6 +303,14 @@ export class ClassifyComponent implements OnInit {
         ).toPromise();
         item.extractResult = res.data;
         item.extractStatus = 'done';
+
+        if (res.data.status === 'NEEDS_REVIEW') {
+          item.pipelineStatus = 'needs_review';
+          item.saveStatus = 'skipped';
+          item.processedAt = new Date();
+          this.processedCount++;
+          continue;
+        }
       } catch (err: any) {
         item.extractError = err.error?.message || 'Extraction failed';
         item.extractStatus = 'error';
