@@ -466,28 +466,28 @@
       <div class="step-track" *ngIf="detailModalFile.retryStarted" style="margin-bottom: 16px">
         <div class="step-node"
              [class.s-active]="detailModalFile.classifyStatus === 'processing'"
-             [class.s-done]="detailModalFile.classifyStatus === 'done' && detailModalFile.pipelineStatus === 'done'"
+             [class.s-done]="detailModalFile.classifyStatus === 'done' && detailModalFile.pipelineStatus !== 'needs_review' && detailModalFile.pipelineStatus !== 'error'"
              [class.s-review]="detailModalFile.classifyStatus === 'error' || (detailModalFile.classifyStatus === 'done' && (detailModalFile.pipelineStatus === 'needs_review' || detailModalFile.pipelineStatus === 'error'))">
           <div class="step-dot">
             <i class="fa-solid fa-spinner fa-spin" *ngIf="detailModalFile.classifyStatus === 'processing'"></i>
-            <i class="fa-solid fa-check" *ngIf="detailModalFile.classifyStatus === 'done' && detailModalFile.pipelineStatus === 'done'"></i>
+            <i class="fa-solid fa-check" *ngIf="detailModalFile.classifyStatus === 'done' && detailModalFile.pipelineStatus !== 'needs_review' && detailModalFile.pipelineStatus !== 'error'"></i>
             <i class="fa-solid fa-triangle-exclamation" *ngIf="detailModalFile.classifyStatus === 'error' || (detailModalFile.classifyStatus === 'done' && (detailModalFile.pipelineStatus === 'needs_review' || detailModalFile.pipelineStatus === 'error'))"></i>
           </div>
-          <span class="step-label">Classify</span>
+          <span class="step-label">{{ (detailModalFile.pipelineStatus === 'needs_review' || detailModalFile.pipelineStatus === 'error') ? 'Needs Review' : 'Classify' }}</span>
         </div>
-        <div class="step-line" [class.line-done]="detailModalFile.classifyStatus === 'done' && detailModalFile.pipelineStatus === 'done'" [class.line-review]="detailModalFile.classifyStatus === 'done' && detailModalFile.pipelineStatus !== 'done'"></div>
+        <div class="step-line" [class.line-done]="detailModalFile.classifyStatus === 'done' && detailModalFile.pipelineStatus !== 'needs_review' && detailModalFile.pipelineStatus !== 'error'" [class.line-review]="detailModalFile.classifyStatus === 'done' && (detailModalFile.pipelineStatus === 'needs_review' || detailModalFile.pipelineStatus === 'error')"></div>
         <div class="step-node"
              [class.s-active]="detailModalFile.extractStatus === 'processing'"
-             [class.s-done]="detailModalFile.extractStatus === 'done' && detailModalFile.pipelineStatus === 'done'"
-             [class.s-review]="detailModalFile.extractStatus === 'error' || (detailModalFile.extractStatus === 'done' && detailModalFile.pipelineStatus === 'error')">
+             [class.s-done]="detailModalFile.extractStatus === 'done' && detailModalFile.pipelineStatus !== 'error' && detailModalFile.pipelineStatus !== 'needs_review'"
+             [class.s-review]="detailModalFile.extractStatus === 'error' || (detailModalFile.extractStatus === 'done' && (detailModalFile.pipelineStatus === 'error' || detailModalFile.pipelineStatus === 'needs_review'))">
           <div class="step-dot">
             <i class="fa-solid fa-spinner fa-spin" *ngIf="detailModalFile.extractStatus === 'processing'"></i>
-            <i class="fa-solid fa-check" *ngIf="detailModalFile.extractStatus === 'done' && detailModalFile.pipelineStatus === 'done'"></i>
-            <i class="fa-solid fa-triangle-exclamation" *ngIf="detailModalFile.extractStatus === 'error' || (detailModalFile.extractStatus === 'done' && detailModalFile.pipelineStatus === 'error')"></i>
+            <i class="fa-solid fa-check" *ngIf="detailModalFile.extractStatus === 'done' && detailModalFile.pipelineStatus !== 'error' && detailModalFile.pipelineStatus !== 'needs_review'"></i>
+            <i class="fa-solid fa-triangle-exclamation" *ngIf="detailModalFile.extractStatus === 'error' || (detailModalFile.extractStatus === 'done' && (detailModalFile.pipelineStatus === 'error' || detailModalFile.pipelineStatus === 'needs_review'))"></i>
           </div>
           <span class="step-label">Extract</span>
         </div>
-        <div class="step-line" [class.line-done]="detailModalFile.extractStatus === 'done' && detailModalFile.pipelineStatus === 'done'" [class.line-review]="detailModalFile.extractStatus === 'done' && detailModalFile.pipelineStatus === 'error'"></div>
+        <div class="step-line" [class.line-done]="detailModalFile.extractStatus === 'done' && detailModalFile.pipelineStatus !== 'error' && detailModalFile.pipelineStatus !== 'needs_review'" [class.line-review]="detailModalFile.extractStatus === 'done' && (detailModalFile.pipelineStatus === 'error' || detailModalFile.pipelineStatus === 'needs_review')"></div>
         <div class="step-node"
              [class.s-active]="detailModalFile.saveStatus === 'processing'"
              [class.s-done]="detailModalFile.saveStatus === 'done'"
@@ -501,8 +501,8 @@
         </div>
       </div>
 
-      <!-- Cancel button during processing -->
-      <div *ngIf="detailModalFile.pipelineStatus === 'classifying' || detailModalFile.pipelineStatus === 'extracting' || detailModalFile.pipelineStatus === 'saving'" style="display: flex; justify-content: center; margin-bottom: 12px">
+      <!-- Cancel button during retry processing -->
+      <div *ngIf="detailModalFile.retryStarted && (detailModalFile.pipelineStatus === 'classifying' || detailModalFile.pipelineStatus === 'extracting' || detailModalFile.pipelineStatus === 'saving')" style="display: flex; justify-content: center; margin-bottom: 12px">
         <button class="btn-retry" style="background: transparent; border: 1.5px solid var(--au-danger); color: var(--au-danger)" (click)="cancelRetry(detailModalFile)">
           <i class="fa-solid fa-xmark"></i> Cancel
         </button>
@@ -515,7 +515,7 @@
       </div>
 
       <!-- Extracted fields -->
-      <div *ngIf="detailModalFile.extractStatus === 'done' && detailModalFile.extractResult">
+      <div *ngIf="detailModalFile.extractResult" [style.opacity]="detailModalFile.retryStarted && detailModalFile.extractStatus !== 'done' ? '0.5' : '1'">
         <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px">
           <span style="font-size: 13px; font-weight: 600; color: var(--au-ink)">Extracted Fields</span>
           <span class="stat-chip stat-chip-neutral" style="font-size: 10px">

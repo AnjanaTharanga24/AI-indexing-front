@@ -469,6 +469,14 @@ export class ClassifyComponent implements OnInit {
         ).toPromise();
         item.extractResult = res.data;
         item.extractStatus = 'done';
+
+        if (res.data.status === 'NEEDS_REVIEW') {
+          item.pipelineStatus = 'needs_review';
+          item.saveStatus = 'skipped';
+          item.processedAt = new Date();
+          this.processedCount++;
+          continue;
+        }
       } catch (err: any) {
         item.extractError = err.error?.message || 'Extraction failed';
         item.extractStatus = 'error';
@@ -643,10 +651,13 @@ export class ClassifyComponent implements OnInit {
   async retryWithProfile(item: UploadFile) {
     if (!item.selectedTemplateId || (item.pipelineStatus !== 'needs_review' && item.pipelineStatus !== 'error')) return;
 
-    // Reset
+    // Reset all statuses
     item.classifyError = undefined;
     item.extractError = undefined;
     item.saveError = undefined;
+    item.classifyStatus = 'idle';
+    item.extractStatus = 'idle';
+    item.saveStatus = 'idle';
     item.retryStarted = true;
     item.retryCancelled = false;
 
@@ -689,6 +700,12 @@ export class ClassifyComponent implements OnInit {
       if (item.retryCancelled) return;
       item.extractResult = res.data;
       item.extractStatus = 'done';
+
+      if (res.data.status === 'NEEDS_REVIEW') {
+        item.pipelineStatus = 'needs_review';
+        this.updateSummary();
+        return;
+      }
     } catch (err: any) {
       if (item.retryCancelled) return;
       item.extractError = err.error?.message || 'Extraction failed';
